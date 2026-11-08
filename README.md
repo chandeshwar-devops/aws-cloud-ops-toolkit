@@ -1,17 +1,63 @@
-# AWS Cloud Ops Toolkit
+# AWS & Kubernetes Cloud Ops Toolkit
 
-A collection of production-grade automation scripts and utilities designed for cloud hygiene, SRE observability, and AWS infrastructure management.
+A collection of production-grade automation scripts, SRE observability configurations, and infrastructure hygiene utilities designed for AWS and Kubernetes environments.
 
-## Utilities Included
+## Repository Layout
 
-### 1. EBS Orphaned Volume Scanner (`scripts/scan_orphaned_ebs_volumes.py`)
-Scans specified AWS regions for unattached (`available`) EBS volumes to prevent silent storage cost accumulation.
+```text
+aws-cloud-ops-toolkit/
+├── alerts/
+│   └── k8s_container_alerts.yaml
+├── scripts/
+│   └── scan_orphaned_ebs_volumes.py
+└── README.md
+```
+
+---
+
+## Modules Included
+
+### 1. EBS Orphaned Volume Scanner
+**File:** `scripts/scan_orphaned_ebs_volumes.py`  
+**Focus:** AWS Cost Optimization & Storage Hygiene
+
+A Python/Boto3 read-only utility that scans targeted AWS regions for unattached (`available`) EBS storage volumes to prevent silent cost accumulation across AWS accounts.
+
+#### Features
+* Read-only scanning (`ec2:DescribeVolumes`) with zero risk of accidental resource deletion.
+* Safe reporting of volume ID, storage size (GB), volume type, creation timestamp, and resource tags.
+* Structured error handling for AWS API throttling and permission issues via `botocore`.
 
 #### Prerequisites
 * Python 3.x
 * `boto3` library (`pip install boto3`)
-* AWS credentials configured via standard environment variables or `~/.aws/credentials`.
+* AWS IAM credentials configured via standard environment variables, IAM roles, or `~/.aws/credentials`.
 
 #### Usage
 ```bash
 python scripts/scan_orphaned_ebs_volumes.py
+```
+
+---
+
+### 2. Kubernetes Container Saturation & OOMKilled Alerts
+**File:** `alerts/k8s_container_alerts.yaml`  
+**Focus:** SRE Observability & Production Workload Reliability
+
+A production-grade `PrometheusRule` Custom Resource Definition (CRD) that monitors container cgroup memory limits and immediately detects pod terminations driven by the Linux kernel OOM killer.
+
+#### Features
+* **Proactive Memory Alert:** Triggers a `warning` alert when `container_memory_working_set_bytes` exceeds 85% of the configured container spec memory limit for 5 consecutive minutes.
+* **Reactive OOMKilled Alert:** Triggers a `critical` alert immediately upon pod restart driven by an `OOMKilled` (Exit Code 137) state.
+
+#### Deployment
+```bash
+kubectl apply -f alerts/k8s_container_alerts.yaml
+```
+
+---
+
+## Author & Maintainer
+**Chandeshwar**  
+*Senior Infrastructure & Platform Reliability Engineer*  
+Specializing in AWS, EKS Administration, Linux Systems Engineering, and CI/CD Automation.
