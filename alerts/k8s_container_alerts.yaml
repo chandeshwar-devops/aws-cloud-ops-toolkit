@@ -1,0 +1,36 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: k8s-container-resource-alerts
+  namespace: monitoring
+  labels:
+    role: alert-rules
+spec:
+  groups:
+  - name: container_memory_alerts
+    rules:
+    - alert: ContainerMemoryUsageNearLimit
+      expr: |
+        (
+          container_memory_working_set_bytes{container!=""}
+          /
+          container_spec_memory_limit_bytes{container!=""}
+        ) * 100 > 85
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Container memory usage high (Instance {{ $labels.instance }})"
+        description: "Container {{ $labels.container }} in pod {{ $labels.pod }} is utilizing {{ $value | printf \"%.2f\" }}% of its configured memory limit."
+
+    - alert: ContainerOOMKilled
+      expr: |
+        increase(kube_pod_container_status_restarts_total[5m]) > 0
+        and
+        kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+      for: 0m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Container terminated due to OOMKilled event"
+        description: "Pod {{ $labels.pod }} (container {{ $labels.container }}) in namespace {{ $labels.namespace }} was terminated by Linux kernel cgroup OOM killer."
