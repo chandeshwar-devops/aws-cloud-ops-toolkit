@@ -1,36 +1,50 @@
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
-  name: k8s-container-resource-alerts
-  namespace: monitoring
+  name: k8s-container-saturation-alerts
   labels:
     role: alert-rules
+    release: prometheus
 spec:
   groups:
-  - name: container_memory_alerts
-    rules:
-    - alert: ContainerMemoryUsageNearLimit
-      expr: |
-        (
-          container_memory_working_set_bytes{container!=""}
-          /
-          container_spec_memory_limit_bytes{container!=""}
-        ) * 100 > 85
-      for: 5m
-      labels:
-        severity: warning
-      annotations:
-        summary: "Container memory usage high (Instance {{ $labels.instance }})"
-        description: "Container {{ $labels.container }} in pod {{ $labels.pod }} is utilizing {{ $value | printf \"%.2f\" }}% of its configured memory limit."
+    - name: k8s.container.memory
+      rules:
+        - alert: K8sContainerMemorySaturationHigh
+          expr: |
+            (
+              container_memory_working_set_bytes{container!="", image!=""}
+              /
+              container_spec_memory_limit_bytes{container!="", image!=""}
+            ) * 100 > 85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Container approaching OOMKilled threshold ({{ $labels.namespace }}/{{ $labels.pod }})"
+            description: "Container {{ $labels.container }} is using {{ printf \"%.1f\" $value }}% of its configured memory limit."
 
-    - alert: ContainerOOMKilled
-      expr: |
-        increase(kube_pod_container_status_restarts_total[5m]) > 0
-        and
-        kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
-      for: 0m
-      labels:
-        severity: critical
-      annotations:
-        summary: "Container terminated due to OOMKilled event"
-        description: "Pod {{ $labels.pod }} (container {{ $labels.container }}) in namespace {{ $labels.namespace }} was terminated by Linux kernel cgroup OOM killer."
+        - alert: K8sContainerOOMKilled
+          expr: |
+            kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+          for: 0m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Container terminated due to OOMKilled ({{ $labels.namespace }}/{{ $labels.pod }})"
+            description: "Container {{ $labels.container }} in namespace {{ $labels.namespace }} exited with OOMKilled (Exit Code 137)."
+
+    - name: k8s.container.cpu
+      rules:
+        - alert: K8sContainerCPUThrottlingHigh
+          expr: |
+            (
+              rate(container_cpu_cfs_throttled_periods_total{container!="", image!=""}[5m])
+              /
+              rate(container_cpu_cfs_periods_total{container!="", image!=""}[5m])
+            ) * 100 > 25
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High CFS CPU throttling on {{ $labels.namespace }}/{{ $labels.pod }}"
+            description: "Container {{ $labels.container }} is throttled for {{ printf \"%.1f\" $value }}% of CPU periods, risking p99 latency spikes."

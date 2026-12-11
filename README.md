@@ -40,21 +40,20 @@ python scripts/scan_orphaned_ebs_volumes.py
 
 ---
 
-### 2. Kubernetes Container Saturation & OOMKilled Alerts
+### 2. Kubernetes Container Saturation, CPU Throttling & OOMKilled Alerts
 **File:** `alerts/k8s_container_alerts.yaml`  
-**Focus:** SRE Observability & Production Workload Reliability
+**Focus:** SRE Observability & Production Workload Reliability  
 
-A production-grade `PrometheusRule` Custom Resource Definition (CRD) that monitors container cgroup memory limits and immediately detects pod terminations driven by the Linux kernel OOM killer.
+A production-grade `PrometheusRule` Custom Resource Definition (CRD) that monitors container cgroup memory limits, detects Linux kernel OOM terminations, and flags aggressive CFS CPU throttling behind p99 latency spikes.
 
 #### Features
-* **Proactive Memory Alert:** Triggers a `warning` alert when `container_memory_working_set_bytes` exceeds 85% of the configured container spec memory limit for 5 consecutive minutes.
-* **Reactive OOMKilled Alert:** Triggers a `critical` alert immediately upon pod restart driven by an `OOMKilled` (Exit Code 137) state.
+- **Proactive Memory Alert:** Triggers a `warning` alert when `container_memory_working_set_bytes` exceeds 85% of the configured container spec memory limit for 5 consecutive minutes.
+- **Reactive OOMKilled Alert:** Triggers a `critical` alert immediately upon pod restart driven by an `OOMKilled` (Exit Code 137) state.
+- **CPU CFS Throttling Alert:** Triggers a `warning` alert when `container_cpu_cfs_throttled_periods_total` exceeds 25% of total CFS periods over a 5-minute window.
 
 #### Deployment
 ```bash
 kubectl apply -f alerts/k8s_container_alerts.yaml
-```
-
 ---
 
 ## Author & Maintainer
